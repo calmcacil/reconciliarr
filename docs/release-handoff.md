@@ -10,7 +10,9 @@ Jellyfin directly. Keep these results distinct in release communications.
 2. Run `make check` and `bash scripts/package.sh vX.Y.Z` from the repository
    root on Linux. Extract the host archive and run its `--version` and `--help`.
    For changed behavior follow [isolated verification](validation.md).
-3. Push the reviewed commit to `main`. Confirm CI and CodeQL passed on that SHA.
+3. Open a pull request against `main`. Keep it up to date, resolve review
+   threads and wait for `quality` and `PR title` before merging. Confirm CI
+   and CodeQL passed on the merged SHA.
 4. With release approval, push an annotated `vX.Y.Z` tag on that exact commit.
    `Publish binaries` checks ancestry and version, builds six archives and
    publishes a GitHub Release with SHA-256 checksums. Verify the remote tag,
@@ -18,6 +20,6 @@ Jellyfin directly. Keep these results distinct in release communications.
 5. If publishing stops, inspect the run and existing release assets before
    retrying. Correct source changes in a new version.
 
-The reference project's weekly Dependabot group covers Go modules and GitHub
-Actions here. There is no Dockerfile or container release. Tag publication
+Dependabot handles weekly updates for Go modules and GitHub Actions, plus
+security updates. Renovate is disabled for this repository. Tag publication
 uses the workflow token; no Release Please app credentials are required.
