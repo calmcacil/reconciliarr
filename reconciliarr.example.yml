@@ -1,0 +1,16 @@
+jellyfin:
+  url: http://localhost:8096
+  api_key: ${JELLYFIN_API_KEY}
+sonarr:
+  - name: sonarr
+    url: http://localhost:8989
+    api_key: ${SONARR_API_KEY}
+    # rewrite: {from: /shows, to: /media}
+radarr:
+  - name: radarr
+    url: http://localhost:7878
+    api_key: ${RADARR_API_KEY}
+# anilist:
+#   libraries: [Anime, Anime Movies]
+#   artwork: off
+#   mapping_path: mappings.json.zst

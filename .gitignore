@@ -1,0 +1,13 @@
+/bin/
+/reconciliarr
+*.yml
+*.yaml
+!reconciliarr.example.yml
+!/.github/**/*.yml
+!/.github/dependabot.yml
+/dist/
+/HANDOFF.md
+/specs/
+/docs/local-proof.md
+.env*
+*.zst
