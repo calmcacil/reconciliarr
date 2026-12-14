@@ -74,7 +74,7 @@ enabled image provider. It does not re-download images for existing IDs.
 ## Read the result
 
 - `0`: finished. Review `skipped` for locks, missing files or conflicting matches.
-  Season ID writes and lock overrides are disabled in 1.0. `--override-lock`
+  Season ID writes and lock overrides remain disabled. `--override-lock`
   reports unsupported operations without unlocking items.
 - `1`: incomplete. Some writes may have succeeded. Check Jellyfin and preview
   again before retrying. When a selected library uses AniList enrichment and
