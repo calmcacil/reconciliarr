@@ -76,8 +76,11 @@ no download proposal on unchanged items.
 
 ## Failures and recovery (15-17)
 
-- Use a missing `mapping_path` with an independently repairable primary. Expect
-  exit 1, skipped enrichment and a verified primary if applying.
+- Use a missing `mapping_path` with an independently repairable primary. Preview
+  must report the primary proposal and skipped enrichment and exit 1. Apply must
+  stop before planning with exit 1, report no verified writes and make no
+  primary or enrichment edits. Confirm a selection without an enriched library
+  still succeeds without loading the mapping.
 - Point one source at an unused loopback port. Even when filtering to the other
   source, expect exit 1 and no writes. Restore the address.
 - During a longer isolated apply, change a later record in its source or the
