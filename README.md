@@ -77,12 +77,38 @@ enabled image provider. It does not re-download images for existing IDs.
   Season ID writes and lock overrides are disabled in 1.0. `--override-lock`
   reports unsupported operations without unlocking items.
 - `1`: incomplete. Some writes may have succeeded. Check Jellyfin and preview
-  again before retrying. A mapping failure still allows primary repairs.
+  again before retrying. When a selected library uses AniList enrichment and
+  the AniBridge snapshot cannot load, `--apply` stops before planning or any
+  edits, including primary repairs. Preview still reports possible primary
+  repairs and exits 1. Runs without an enriched selected library do not load the
+  snapshot.
 - `2`: check your config, environment variables, source and library names.
 
 `verified` means the change was read back. `unattempted` means the run stopped
 before reaching it. Keep reports private because they include media paths.
 Use `--help` for all flags or `--version` for the installed version.
 
-To build from source, install the Go version in `go.mod` and run `make build`.
-The executable is `bin/reconciliarr`.
+## Build
+
+To build the CLI from source, install the Go version in `go.mod` and run
+`make build`. The executable is `bin/reconciliarr`.
+
+To build a static local image with HTTPS CA roots from the included
+`Containerfile`:
+
+```sh
+podman build -t localhost/reconciliarr:local -f Containerfile .
+```
+
+The image reads `/config/reconciliarr.yml` and API keys from the environment.
+Mount the config read-only and preview before enabling writes:
+
+```sh
+podman run --rm --pull=never \
+  --env-file reconciliarr.env \
+  --volume "$PWD/reconciliarr.yml:/config/reconciliarr.yml:ro" \
+  localhost/reconciliarr:local --config /config/reconciliarr.yml
+```
+
+Add `--apply` only after reviewing the preview. The image exposes no ports and
+needs no media mount.

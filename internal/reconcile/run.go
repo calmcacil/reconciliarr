@@ -66,6 +66,9 @@ func Run(ctx context.Context, cfg config.Config, opt Options, out, diag io.Write
 		if err != nil {
 			datasetErr = errors.New("run incomplete: AniBridge mapping unavailable")
 			fmt.Fprintln(diag, "enrichment disabled:", err)
+			if opt.Apply {
+				return datasetErr
+			}
 		} else {
 			fmt.Fprintf(out, "AniBridge schema=%q generated=%q sha256=%s\n", r.mapping.Schema, r.mapping.Generated, r.mapping.SHA256)
 		}

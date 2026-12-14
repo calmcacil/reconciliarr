@@ -17,5 +17,10 @@ A separate live verification used Jellyfin directly. Corrected IDs and changed
 posters were confirmed by read-back. Item paths, lock flags and recorded watch
 state were preserved. This was not a production CLI run.
 
+These results predate the scheduled-run fail-closed mapping check. When a
+selected library requires AniBridge and the snapshot cannot load, `--apply` now
+stops before planning or any edits; preview still reports possible primary
+repairs and exits 1. Runs without an eligible library do not load the snapshot.
+
 Season writes and lock overrides remain disabled. See the [isolated verification
 guide](validation.md) to reproduce the checks with disposable libraries.
