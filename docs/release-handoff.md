@@ -14,9 +14,13 @@ Jellyfin directly. Keep these results distinct in release communications.
    threads and wait for `quality` and `PR title` before merging. Confirm CI
    and CodeQL passed on the merged SHA.
 4. With release approval, push an annotated `vX.Y.Z` tag on that exact commit.
-   `Publish binaries` checks ancestry and version, builds six archives and
-   publishes a GitHub Release with SHA-256 checksums. Verify the remote tag,
-   downloaded checksums and host executable. Never move a published tag.
+   `Publish release` checks ancestry and version, builds six archives, and
+   publishes versioned GHCR images for `linux/amd64` and `linux/arm64`. Native
+   jobs run each image's `--version` before pushing. The final image index and
+   binaries are published together in one GitHub Release with SHA-256 checksums.
+   Verify the remote tag, downloaded checksums, host executable, image tags and
+   the digest shown in the release notes. Confirm first-time package visibility
+   is public. Never move a published tag.
 5. If publishing stops, inspect the run and existing release assets before
    retrying. Correct source changes in a new version.
 

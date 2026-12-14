@@ -39,7 +39,7 @@ func Arr(base, key string) *Client {
 func Jellyfin(base, key string, apply bool) *Client {
 	c := client(base)
 	c.header = "Authorization"
-	c.credential = `MediaBrowser Client="Reconciliarr", Device="CLI", DeviceId="reconciliarr", Version="1.1.0", Token="` + key + `"`
+	c.credential = `MediaBrowser Client="Reconciliarr", Device="CLI", DeviceId="reconciliarr", Version="1.1.1", Token="` + key + `"`
 	c.apply = apply
 	return c
 }

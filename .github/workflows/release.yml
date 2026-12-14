@@ -1,4 +1,4 @@
-name: Publish binaries
+name: Publish release
 on:
   push:
     tags: ['v*']
@@ -6,13 +6,14 @@ on:
 permissions:
   contents: read
 
+env:
+  IMAGE: ghcr.io/calmcacil/reconciliarr
+
 jobs:
-  release:
+  validate:
     if: github.repository == 'calmcacil/reconciliarr'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    permissions:
-      contents: write
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -22,14 +23,74 @@ jobs:
         run: |
           [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           git merge-base --is-ancestor HEAD origin/main
+          test -s "docs/releases/$GITHUB_REF_NAME.md"
       - uses: ./.github/actions/setup-go
         with:
-          profile: builds
+          profile: quality
       - run: make check
-      - run: bash scripts/package.sh "$GITHUB_REF_NAME"
-      - name: Publish verified archives
+
+  image:
+    needs: validate
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and verify native image
+        run: |
+          ref="$IMAGE:${GITHUB_REF_NAME#v}-${{ matrix.arch }}"
+          docker build --provenance=false -f Containerfile -t "$ref" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" \
+            --label "org.opencontainers.image.version=${GITHUB_REF_NAME#v}" .
+          test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$ref")" = 'linux/${{ matrix.arch }}'
+          test "$(docker run --rm "$ref" --version)" = "reconciliarr ${GITHUB_REF_NAME#v}"
+      - name: Push verified image
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
+          docker push "$IMAGE:${GITHUB_REF_NAME#v}-${{ matrix.arch }}"
+
+  release:
+    needs: image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-go
+        with:
+          profile: builds
+      - run: make build
+      - run: bash scripts/package.sh "$GITHUB_REF_NAME"
+      - name: Publish multi-platform image and verified archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ref="$IMAGE:${GITHUB_REF_NAME#v}"
+          docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
+          docker buildx imagetools create --tag "$ref" "$ref-amd64" "$ref-arm64"
+          digest=$(docker buildx imagetools inspect "$ref" | awk '$1 == "Digest:" {print $2; exit}')
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          docker buildx imagetools inspect --raw "$IMAGE@$digest" | jq -e '
+            [.manifests[].platform | .os + "/" + .architecture] | sort == ["linux/amd64", "linux/arm64"]'
+          notes="docs/releases/$GITHUB_REF_NAME.md"
+          printf "\nPinned image: \`%s@%s\`\n" "$IMAGE" "$digest" >> "$notes"
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "Reconciliarr $GITHUB_REF_NAME" \
-            --notes-file "docs/releases/$GITHUB_REF_NAME.md" dist/*
+            --notes-file "$notes" dist/*
