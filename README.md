@@ -88,10 +88,20 @@ enabled image provider. It does not re-download images for existing IDs.
 before reaching it. Keep reports private because they include media paths.
 Use `--help` for all flags or `--version` for the installed version.
 
-## Build
+## Build and images
 
 To build the CLI from source, install the Go version in `go.mod` and run
 `make build`. The executable is `bin/reconciliarr`.
+
+Each release also publishes a versioned image for `linux/amd64` and
+`linux/arm64` to GitHub Container Registry (no `latest` tag):
+
+```sh
+docker pull ghcr.io/calmcacil/reconciliarr:1.1.1
+```
+
+Use the version and digest from the release notes. On first use, confirm the
+GHCR package visibility is public if a pull is denied.
 
 To build a static local image with HTTPS CA roots from the included
 `Containerfile`:
