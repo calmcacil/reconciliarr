@@ -16,31 +16,42 @@ const (
 	skipped
 	failed
 	unattempted
+	queued
+	uncertain
 )
 
-var labels = [...]string{"correct", "proposed", "verified", "skipped", "failed", "unattempted"}
+var labels = [...]string{"correct", "proposed", "verified", "skipped", "failed", "unattempted", "queued", "uncertain"}
 
 type report struct {
-	out     io.Writer
-	outside int
-	counts  [2][len(labels)]int
+	out         io.Writer
+	outside     int
+	showRefresh bool
+	counts      [3][len(labels)]int
 }
 
 const (
-	primary    = 0
-	enrichment = 1
+	primary        = 0
+	enrichment     = 1
+	refreshSection = 2
 )
 
-var sections = [...]string{"primary", "enrichment"}
+var sections = [...]string{"primary", "enrichment", "refresh"}
 
 func (rep *report) summary() {
 	if rep.outside > 0 {
 		fmt.Fprintf(rep.out, "outside selected roots=%d\n", rep.outside)
 	}
-	for s, row := range rep.counts {
+	for s := primary; s <= enrichment; s++ {
 		fmt.Fprint(rep.out, sections[s])
-		for i, count := range row {
-			fmt.Fprintf(rep.out, " %s=%d", labels[i], count)
+		for i := correct; i <= unattempted; i++ {
+			fmt.Fprintf(rep.out, " %s=%d", labels[i], rep.counts[s][i])
+		}
+		fmt.Fprintln(rep.out)
+	}
+	if rep.showRefresh {
+		fmt.Fprint(rep.out, sections[refreshSection])
+		for _, i := range [...]outcome{proposed, queued, skipped, failed, uncertain, unattempted} {
+			fmt.Fprintf(rep.out, " %s=%d", labels[i], rep.counts[refreshSection][i])
 		}
 		fmt.Fprintln(rep.out)
 	}
@@ -61,6 +72,24 @@ func describe(d model.Decision) string {
 	return string(d.Reason)
 }
 
+func (rep *report) refresh(p model.Plan, item model.Item, status outcome, reason string) {
+	rep.counts[refreshSection][status]++
+	if reason == "" {
+		reason = "Jellyfin refresh of metadata and eligible artwork using configured providers"
+	}
+	artwork := "not_requested"
+	switch status {
+	case proposed:
+		artwork = "proposed"
+	case queued:
+		artwork = "pending"
+	case uncertain:
+		artwork = "unknown"
+	}
+	fmt.Fprintf(rep.out, "%s %s source=%q record=%d library=%q path=%q item=%q artwork=%s reason=%q\n",
+		sections[refreshSection], labels[status], p.Record.Source, p.Record.ID, p.Library.Name, p.Path, item.ID, artwork, reason)
+}
+
 func (rep *report) record(section int, p model.Plan, d model.Decision, status outcome, reason string) {
 	rep.counts[section][status]++
 	if status == correct {
@@ -68,6 +97,9 @@ func (rep *report) record(section int, p model.Plan, d model.Decision, status ou
 	}
 	if reason == "" {
 		reason = describe(d)
+		if rep.showRefresh && d.Action == model.AddID && d.Field != "AniList" {
+			reason = "missing primary ID; add without replacing metadata"
+		}
 	}
 	fmt.Fprintf(rep.out, "%s %s source=%q record=%d library=%q path=%q item=%q field=%q old=%q new=%q reason=%q",
 		sections[section], labels[status], p.Record.Source, p.Record.ID, p.Library.Name, p.Path, d.Item.ID, d.Field, d.Old, d.New, reason)
@@ -99,6 +131,11 @@ func (r *run) preview(plans []model.Plan) {
 		r.report.decision(primary, p, p.Primary, proposed, "")
 		for _, d := range p.Enrichment {
 			r.report.decision(enrichment, p, d, proposed, "")
+		}
+	}
+	if r.RefreshChangedShows {
+		for _, candidate := range r.previewRefreshes(plans) {
+			r.report.refresh(candidate.plan, candidate.item, proposed, "")
 		}
 	}
 }

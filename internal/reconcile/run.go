@@ -18,23 +18,29 @@ import (
 var ErrSelection = errors.New("invalid selection")
 
 type Options struct {
-	Sources, Libraries []string
-	Apply, Override    bool
+	Sources, Libraries  []string
+	Apply, Override     bool
+	RefreshChangedShows bool
 }
 
 type run struct {
 	Options
-	cfg     config.Config
-	jf      *jellyfin.Client
-	clients map[string]*arr.Client
-	mapping *anibridge.Snapshot
-	claims  owners
-	seasons map[model.ItemID][]model.Item
-	report  report
+	cfg       config.Config
+	jf        *jellyfin.Client
+	clients   map[string]*arr.Client
+	mapping   *anibridge.Snapshot
+	claims    owners
+	seasons   map[model.ItemID][]model.Item
+	refreshes *refreshState
+	report    report
 }
 
 func Run(ctx context.Context, cfg config.Config, opt Options, out, diag io.Writer) error {
 	r := run{Options: opt, cfg: cfg, clients: make(map[string]*arr.Client), claims: make(owners), seasons: make(map[model.ItemID][]model.Item), report: report{out: out}}
+	if opt.RefreshChangedShows {
+		r.refreshes = newRefreshState()
+	}
+	r.report.showRefresh = opt.RefreshChangedShows
 	r.jf = jellyfin.New(httpapi.Jellyfin(cfg.Jellyfin.URL, cfg.Jellyfin.Key, opt.Apply))
 	defer r.report.summary()
 	if opt.Override {

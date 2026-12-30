@@ -139,7 +139,7 @@ func (r *run) enrichment(ctx context.Context, p model.Plan, item model.Item, sea
 			}
 		}
 		decisions = append(decisions, d)
-		if d.Action == model.AddID && r.cfg.AniList.Artwork == "prefer-anilist" {
+		if d.Action == model.AddID && r.cfg.AniList.Artwork == "prefer-anilist" && !r.replacesArtwork(p, candidate) {
 			for _, kind := range []string{"Primary", "Banner"} {
 				a := model.Decision{Field: kind, Item: d.Item, Old: d.Item.Images[kind], New: "AniList"}
 				if p.Library.AniListFirst[candidate.Kind] {
