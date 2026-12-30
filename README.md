@@ -23,7 +23,8 @@ or background service is needed.
 
 Review the paths, old and new IDs, and affected children. **A wrong ID triggers
 a full rematch**, replacing metadata and images and rebuilding secondary IDs.
-This can change seasons and episodes. A missing ID is filled without a refresh.
+This can change seasons and episodes. By default, a missing ID is filled without
+a refresh; see [Refresh changed shows](#refresh-changed-shows).
 Back up Jellyfin before applying. Avoid concurrent scans or edits.
 
 ```sh
@@ -71,17 +72,35 @@ Artwork defaults to `off`. `prefer-anilist` replaces available posters and
 banners only after a new AniList ID is added and only when AniList is the first
 enabled image provider. It does not re-download images for existing IDs.
 
+## Refresh changed shows
+
+With `--apply --refresh-changed-shows`, a verified missing-ID addition (for
+example, a new AniList ID on a show) queues one Jellyfin refresh for that show;
+preview accepts the flag but never queues. Movies are excluded, season ID writes
+remain disabled (a verified season edit would refresh its parent show), and
+Reconciliarr skips locked items and locked descendants before dispatch. Repeated
+edits to one show are deduplicated; unchanged shows, failed or unverified
+writes, and full rematches do not queue refreshes.
+
+The generic provider refresh takes the place of separate `prefer-anilist`
+downloads for these eligible shows, using the show's configured Jellyfin
+metadata and image providers. `queued` means only that Jellyfin accepted the
+request, not that metadata or artwork completed or was verified. A rejected or
+ambiguous submission makes the run incomplete (exit `1`); rerunning does not
+automatically resubmit a refresh when the ID is already correct.
+
 ## Read the result
 
 - `0`: finished. Review `skipped` for locks, missing files or conflicting matches.
   Season ID writes and lock overrides remain disabled. `--override-lock`
   reports unsupported operations without unlocking items.
-- `1`: incomplete. Some writes may have succeeded. Check Jellyfin and preview
-  again before retrying. When a selected library uses AniList enrichment and
-  the AniBridge snapshot cannot load, `--apply` stops before planning or any
-  edits, including primary repairs. Preview still reports possible primary
-  repairs and exits 1. Runs without an enriched selected library do not load the
-  snapshot.
+- `1`: incomplete. Some writes or refresh queues may have succeeded, and a
+  failed or ambiguous refresh submission makes the run incomplete. Check
+  Jellyfin and preview again before retrying. When a selected library uses
+  AniList enrichment and the AniBridge snapshot cannot load, `--apply` stops
+  before planning or any edits, including primary repairs. Preview still reports
+  possible primary repairs and exits 1. Runs without an enriched selected
+  library do not load the snapshot.
 - `2`: check your config, environment variables, source and library names.
 
 `verified` means the change was read back. `unattempted` means the run stopped

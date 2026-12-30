@@ -22,7 +22,7 @@ func (r *run) apply(ctx context.Context, plans []model.Plan) error {
 		}
 		halt = r.applyItem(ctx, p)
 	}
-	return halt
+	return r.refreshChanged(ctx, halt)
 }
 
 func (r *run) remaining(p model.Plan, ds []model.Decision, status outcome, reason string) {
@@ -48,6 +48,7 @@ func (r *run) applyItem(ctx context.Context, p model.Plan) error {
 			return nil
 		}
 		r.report.record(primary, p, p.Primary, verified, "")
+		r.trackVerified(p, p.Primary, result)
 		r.claims.existing(result.Item)
 		var seasons []model.Item
 		for _, child := range result.Children {
@@ -115,6 +116,7 @@ func (r *run) additions(ctx context.Context, p model.Plan, ds []model.Decision) 
 			d.New = current.Images[d.Field]
 		}
 		r.report.record(enrichment, p, d, verified, "")
+		r.trackVerified(p, d, result)
 	}
 	return nil
 }

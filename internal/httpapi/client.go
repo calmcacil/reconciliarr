@@ -17,6 +17,10 @@ import (
 
 var ErrNotFound = errors.New("HTTP 404")
 
+// ErrUncertain marks a non-idempotent request that was dispatched but received
+// no definitive HTTP response, so the server may have applied it.
+var ErrUncertain = errors.New("request outcome unknown")
+
 type Client struct {
 	base, header, credential string
 	apply                    bool
@@ -46,7 +50,7 @@ func Jellyfin(base, key string, apply bool) *Client {
 
 func (c *Client) Get(ctx context.Context, path string, q url.Values, out any) error {
 	for attempt := 0; ; attempt++ {
-		retry, err := c.request(ctx, http.MethodGet, path, q, nil, out)
+		retry, err := c.request(ctx, http.MethodGet, path, q, nil, out, false)
 		if !retry || attempt == 2 {
 			return err
 		}
@@ -58,9 +62,13 @@ func (c *Client) Get(ctx context.Context, path string, q url.Values, out any) er
 	}
 }
 
-func (c *Client) Post(ctx context.Context, path string, q url.Values, body, out any) error {
+func (c *Client) canWrite(path string) bool {
 	search := path == "/Items/RemoteSearch/Series" || path == "/Items/RemoteSearch/Movie"
-	if c.header != "Authorization" || (!c.apply && !search) {
+	return c.header == "Authorization" && (c.apply || search)
+}
+
+func (c *Client) Post(ctx context.Context, path string, q url.Values, body, out any) error {
+	if !c.canWrite(path) {
 		return errors.New("write disabled")
 	}
 	var data []byte
@@ -71,11 +79,22 @@ func (c *Client) Post(ctx context.Context, path string, q url.Values, body, out 
 			return errors.New("invalid request payload")
 		}
 	}
-	_, err := c.request(ctx, http.MethodPost, path, q, data, out)
+	_, err := c.request(ctx, http.MethodPost, path, q, data, out, false)
 	return err
 }
 
-func (c *Client) request(ctx context.Context, method, path string, q url.Values, body []byte, out any) (bool, error) {
+// PostNoContent dispatches one POST without retries and requires HTTP 204.
+// Non-204 2xx, 408 and 5xx responses and transport failures are uncertain;
+// other 4xx responses and pre-dispatch errors are definitive rejections.
+func (c *Client) PostNoContent(ctx context.Context, path string, q url.Values) error {
+	if !c.canWrite(path) {
+		return errors.New("write disabled")
+	}
+	_, err := c.request(ctx, http.MethodPost, path, q, nil, nil, true)
+	return err
+}
+
+func (c *Client) request(ctx context.Context, method, path string, q url.Values, body []byte, out any, require204 bool) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
@@ -97,6 +116,16 @@ func (c *Client) request(ctx context.Context, method, path string, q url.Values,
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
+		if require204 {
+			if ctx.Err() != nil {
+				return false, fmt.Errorf("%w: %w", ErrUncertain, ctx.Err())
+			}
+			var ne net.Error
+			if errors.As(err, &ne) && ne.Timeout() {
+				return false, fmt.Errorf("%w: %s timed out", ErrUncertain, method)
+			}
+			return false, fmt.Errorf("%w: %s connection failed (check service address and TLS)", ErrUncertain, method)
+		}
 		if ctx.Err() != nil {
 			return false, ctx.Err()
 		}
@@ -109,6 +138,18 @@ func (c *Client) request(ctx context.Context, method, path string, q url.Values,
 	}
 	defer resp.Body.Close()
 	code := resp.StatusCode
+	if require204 {
+		switch {
+		case code == http.StatusNoContent:
+			return false, nil
+		case code >= 200 && code < 300 || code == http.StatusRequestTimeout || code >= 500:
+			return false, fmt.Errorf("%w: %s HTTP %d", ErrUncertain, method, code)
+		case code == 404:
+			return false, ErrNotFound
+		default:
+			return false, fmt.Errorf("%s HTTP %d", method, code)
+		}
+	}
 	if code == 404 {
 		return false, ErrNotFound
 	}
