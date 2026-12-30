@@ -116,7 +116,7 @@ Each release also publishes a versioned image for `linux/amd64` and
 `linux/arm64` to GitHub Container Registry (no `latest` tag):
 
 ```sh
-docker pull ghcr.io/calmcacil/reconciliarr:1.1.1
+docker pull ghcr.io/calmcacil/reconciliarr:1.2.0
 ```
 
 Use the version and digest from the release notes. On first use, confirm the

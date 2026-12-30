@@ -50,7 +50,7 @@ func run(args []string) int {
 		return 2
 	}
 	if *version {
-		fmt.Println("reconciliarr 1.1.1")
+		fmt.Println("reconciliarr 1.2.0")
 		return 0
 	}
 	cfg, err := config.Load(*file)
