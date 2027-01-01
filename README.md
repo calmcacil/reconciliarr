@@ -112,15 +112,17 @@ Use `--help` for all flags or `--version` for the installed version.
 To build the CLI from source, install the Go version in `go.mod` and run
 `make build`. The executable is `bin/reconciliarr`.
 
-Each release also publishes a versioned image for `linux/amd64` and
-`linux/arm64` to GitHub Container Registry (no `latest` tag):
+Stable releases publish images for `linux/amd64` and `linux/arm64` to GitHub
+Container Registry. Use a major tag such as `v1` to follow stable 1.x releases
+without upgrading to 2.x. There is no `latest` tag.
 
 ```sh
-docker pull ghcr.io/calmcacil/reconciliarr:1.2.0
+docker pull ghcr.io/calmcacil/reconciliarr:v1
 ```
 
-Use the version and digest from the release notes. On first use, confirm the
-GHCR package visibility is public if a pull is denied.
+Use an exact version tag such as `1.2.0` to select a specific release, or use
+the digest from the release notes for an immutable pin. On first use, confirm
+the GHCR package visibility is public if a pull is denied.
 
 To build a static local image with HTTPS CA roots from the included
 `Containerfile`:
