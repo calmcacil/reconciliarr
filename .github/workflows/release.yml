@@ -90,6 +90,7 @@ jobs:
           [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
           docker buildx imagetools inspect --raw "$IMAGE@$digest" | jq -e '
             [.manifests[].platform | .os + "/" + .architecture] | sort == ["linux/amd64", "linux/arm64"]'
+          docker buildx imagetools create --tag "$IMAGE:${GITHUB_REF_NAME%%.*}" "$IMAGE@$digest"
           notes="docs/releases/$GITHUB_REF_NAME.md"
           printf "\nPinned image: \`%s@%s\`\n" "$IMAGE" "$digest" >> "$notes"
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "Reconciliarr $GITHUB_REF_NAME" \
